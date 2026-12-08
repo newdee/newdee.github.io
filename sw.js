@@ -1,9 +1,9 @@
 /* 阁子 service worker —— 构建生成，勿手改 */
-const V = '285567d08c'
+const V = 'b61d98be27'
 const STATIC = 'static-' + V
 const PAGES = 'pages-v1'
 const MEDIA = 'media-v1'
-const PRECACHE = ["/assets/main-QZICAJUQ.css","/assets/main-TJV7T74O.js","/assets/gl-home-M56WOEM7.js","/assets/gl-404-YVU7LHHJ.js","/assets/chunk-6ATBPRIA.js","/assets/katex/katex.min.css","/assets/fonts/serif-400-ae2adc07.woff2","/assets/fonts/serif-700-25b4b4d8.woff2","/assets/fonts/cao-400-06bf223f.woff2","/assets/fonts/kai-400-e651b8b2.woff2"]
+const PRECACHE = ["/assets/main-QZICAJUQ.css","/assets/main-TJV7T74O.js","/assets/gl-home-M56WOEM7.js","/assets/gl-404-YVU7LHHJ.js","/assets/chunk-6ATBPRIA.js","/assets/katex/katex.min.css","/assets/fonts/serif-400-ae2adc07.woff2","/assets/fonts/serif-700-7fa61942.woff2","/assets/fonts/cao-400-06bf223f.woff2","/assets/fonts/kai-400-a51deb5b.woff2"]
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(STATIC).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()))
