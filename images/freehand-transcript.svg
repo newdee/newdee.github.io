@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 654" role="img">
+<defs>
+<marker id="blue" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#2563eb"/></marker>
+<marker id="green" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#16a34a"/></marker>
+<marker id="red" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#dc2626"/></marker>
+<marker id="purple" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#9333ea"/></marker>
+</defs>
+<style>text{font-family:Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;fill:#111827}.sub{fill:#4b5563}</style>
+<rect width="960" height="654" fill="#fff"/>
+<text x="40" y="47" font-size="30" text-anchor="start" font-weight="650" class="label">模型修改历史后的合并与回退</text>
+<text x="40" y="79" font-size="17" text-anchor="start" font-weight="400" class="sub">本轮调用与结果留在内存尾部，另有最近一次已获认可的历史副本。</text>
+<rect x="54" y="108" width="224" height="64" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="166.0" y="138" font-size="21" text-anchor="middle" font-weight="650" class="label">Agent 内存</text>
+<path d="M166 172V593" stroke="#a7b0bf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<rect x="368" y="108" width="224" height="64" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="138" font-size="21" text-anchor="middle" font-weight="650" class="label">transcript.json</text>
+<path d="M480 172V593" stroke="#a7b0bf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<rect x="682" y="108" width="224" height="64" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="794.0" y="138" font-size="21" text-anchor="middle" font-weight="650" class="label">模型服务</text>
+<path d="M794 172V593" stroke="#a7b0bf" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="323.0" y="204" font-size="17" text-anchor="middle" font-weight="400" class="label">保存历史快照并记下长度</text>
+<path d="M166 215H480" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<text x="323.0" y="262" font-size="17" text-anchor="middle" font-weight="400" class="label">Bash 改写已保存的历史</text>
+<path d="M166 273H480" fill="none" stroke="#9333ea" stroke-width="2" marker-end="url(#purple)"/>
+<text x="323.0" y="320" font-size="17" text-anchor="middle" font-weight="400" class="label">读回修改后的历史</text>
+<path d="M480 331H166" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#green)"/>
+<text x="480.0" y="403" font-size="17" text-anchor="middle" font-weight="400" class="label">发送合并后的上下文</text>
+<path d="M166 414H794" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<text x="480.0" y="463" font-size="17" text-anchor="middle" font-weight="400" class="label">接受请求或拒绝消息格式</text>
+<path d="M794 474H166" fill="none" stroke="#9333ea" stroke-width="2" marker-end="url(#purple)"/>
+<text x="182" y="365" font-size="17" text-anchor="start" font-weight="400" class="label">新历史 + 本轮内存尾部</text>
+<rect x="38" y="570" width="405" height="70" rx="10" fill="#fef2f2" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="240.5" y="600" font-size="21" text-anchor="middle" font-weight="650" class="label">拒绝且符合回退条件</text>
+<text x="240.5" y="625" font-size="16" text-anchor="middle" font-weight="400" class="sub">恢复 last_good，记录原因后重试</text>
+<rect x="493" y="570" width="429" height="70" rx="10" fill="#f0fdf4" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="707.5" y="600" font-size="21" text-anchor="middle" font-weight="650" class="label">接受编辑</text>
+<text x="707.5" y="625" font-size="16" text-anchor="middle" font-weight="400" class="sub">清除待确认标记，正常保存后续状态</text>
+<path d="M166 492V540H240V570" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#red)"/>
+<path d="M794 492V540H704V570" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#green)"/>
+</svg>

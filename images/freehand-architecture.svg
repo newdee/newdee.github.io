@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 550" role="img">
+<defs>
+<marker id="blue" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#2563eb"/></marker>
+<marker id="green" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#16a34a"/></marker>
+<marker id="red" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#dc2626"/></marker>
+<marker id="purple" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#9333ea"/></marker>
+</defs>
+<style>text{font-family:Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;fill:#111827}.sub{fill:#4b5563}</style>
+<rect width="960" height="550" fill="#fff"/>
+<text x="40" y="47" font-size="30" text-anchor="start" font-weight="650" class="label">Freehand 的运行架构</text>
+<text x="40" y="79" font-size="17" text-anchor="start" font-weight="400" class="sub">入口负责会话交互，Agent 循环负责模型调用、工具执行和状态。</text>
+<path d="M174 196V229H415V266" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M480 196V266" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M786 196V229H545V266" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M354 301H302" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M606 301H658" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M480 336V395" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#green)"/>
+<path d="M152 336V395" fill="none" stroke="#9333ea" stroke-width="2" marker-end="url(#purple)"/>
+<path d="M192 395V336" fill="none" stroke="#9333ea" stroke-width="2" marker-end="url(#purple)"/>
+<path d="M782 336V455H611" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#green)"/>
+<rect x="52" y="122" width="244" height="74" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="174.0" y="152" font-size="21" text-anchor="middle" font-weight="650" class="label">终端 CLI / REPL</text>
+<text x="174.0" y="177" font-size="16" text-anchor="middle" font-weight="400" class="sub">创建会话，提交用户输入</text>
+<rect x="358" y="122" width="244" height="74" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="152" font-size="21" text-anchor="middle" font-weight="650" class="label">浏览器 / Electron</text>
+<text x="480.0" y="177" font-size="16" text-anchor="middle" font-weight="400" class="sub">本地 HTTP 和会话事件</text>
+<rect x="664" y="122" width="244" height="74" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="786.0" y="152" font-size="21" text-anchor="middle" font-weight="650" class="label">Harbor 基准入口</text>
+<text x="786.0" y="177" font-size="16" text-anchor="middle" font-weight="400" class="sub">在任务环境中启动 runtime</text>
+<rect x="52" y="266" width="250" height="70" rx="10" fill="#eff6ff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="177.0" y="296" font-size="21" text-anchor="middle" font-weight="650" class="label">Provider 适配器</text>
+<text x="177.0" y="321" font-size="16" text-anchor="middle" font-weight="400" class="sub">编码请求、解析模型响应</text>
+<rect x="354" y="266" width="252" height="70" rx="10" fill="#eff6ff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="296" font-size="21" text-anchor="middle" font-weight="650" class="label">Agent.run_turn</text>
+<text x="480.0" y="321" font-size="16" text-anchor="middle" font-weight="400" class="sub">维护当前轮的执行状态</text>
+<rect x="658" y="266" width="250" height="70" rx="10" fill="#eff6ff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="783.0" y="296" font-size="21" text-anchor="middle" font-weight="650" class="label">Bash 子进程</text>
+<text x="783.0" y="321" font-size="16" text-anchor="middle" font-weight="400" class="sub">在配置的工作目录执行</text>
+<rect x="349" y="395" width="262" height="123" rx="10" fill="#f0fdf4" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="425" font-size="21" text-anchor="middle" font-weight="650" class="label">会话目录</text>
+<text x="480.0" y="450" font-size="16" text-anchor="middle" font-weight="400" class="sub">历史、状态和执行记录</text>
+<text x="480" y="490" font-size="16" text-anchor="middle" font-weight="400" class="sub">transcript.json · .state · log</text>
+<rect x="52" y="395" width="250" height="74" rx="10" fill="#faf5ff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="177.0" y="425" font-size="21" text-anchor="middle" font-weight="650" class="label">模型 API</text>
+<text x="177.0" y="450" font-size="16" text-anchor="middle" font-weight="400" class="sub">请求与响应</text>
+<text x="698" y="443" font-size="17" text-anchor="middle" font-weight="400" class="label">命令输出写入文件</text>
+</svg>

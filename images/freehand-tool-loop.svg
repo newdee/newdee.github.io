@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 652" role="img">
+<defs>
+<marker id="blue" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#2563eb"/></marker>
+<marker id="green" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#16a34a"/></marker>
+<marker id="red" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#dc2626"/></marker>
+<marker id="purple" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#9333ea"/></marker>
+</defs>
+<style>text{font-family:Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;fill:#111827}.sub{fill:#4b5563}</style>
+<rect width="960" height="652" fill="#fff"/>
+<text x="40" y="47" font-size="30" text-anchor="start" font-weight="650" class="label">一轮模型调用和工具执行</text>
+<text x="40" y="79" font-size="17" text-anchor="start" font-weight="400" class="sub">同一响应里的工具调用逐个处理。完成后写入历史，才能继续请求。</text>
+<path d="M480 186V222" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M480 296V338" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M360 259H292" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#green)"/>
+<path d="M600 375H654" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#red)"/>
+<path d="M480 412V455" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<path d="M480 529V567" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#blue)"/>
+<rect x="360" y="112" width="240" height="74" rx="10" fill="#eff6ff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="142" font-size="21" text-anchor="middle" font-weight="650" class="label">提交当前上下文</text>
+<text x="480.0" y="167" font-size="16" text-anchor="middle" font-weight="400" class="sub">Provider 构造请求</text>
+<rect x="360" y="222" width="240" height="74" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="252" font-size="21" text-anchor="middle" font-weight="650" class="label">解析模型响应</text>
+<text x="480.0" y="277" font-size="16" text-anchor="middle" font-weight="400" class="sub">取得回复与工具调用</text>
+<rect x="43" y="222" width="249" height="74" rx="10" fill="#f0fdf4" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="167.5" y="252" font-size="21" text-anchor="middle" font-weight="650" class="label">本轮结束</text>
+<text x="167.5" y="277" font-size="16" text-anchor="middle" font-weight="400" class="sub">有完整回复且无工具调用</text>
+<rect x="360" y="338" width="240" height="74" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="368" font-size="21" text-anchor="middle" font-weight="650" class="label">运行 Bash 子进程</text>
+<text x="480.0" y="393" font-size="16" text-anchor="middle" font-weight="400" class="sub">校验参数并设置超时</text>
+<rect x="654" y="338" width="257" height="74" rx="10" fill="#fef2f2" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="782.5" y="368" font-size="21" text-anchor="middle" font-weight="650" class="label">处理参数错误或超时</text>
+<text x="782.5" y="393" font-size="16" text-anchor="middle" font-weight="400" class="sub">将失败交回模型处理</text>
+<rect x="360" y="455" width="240" height="74" rx="10" fill="#fff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="485" font-size="21" text-anchor="middle" font-weight="650" class="label">追加对应工具结果</text>
+<text x="480.0" y="510" font-size="16" text-anchor="middle" font-weight="400" class="sub">按调用 ID 关联</text>
+<path d="M782 412V492H600" fill="none" stroke="#dc2626" stroke-width="2" marker-end="url(#red)"/>
+<rect x="360" y="567" width="240" height="66" rx="10" fill="#eff6ff" stroke="#d1d5db" stroke-width="1.5"/>
+<text x="480.0" y="597" font-size="21" text-anchor="middle" font-weight="650" class="label">写入历史与计量状态</text>
+<text x="480.0" y="622" font-size="16" text-anchor="middle" font-weight="400" class="sub">继续请求模型</text>
+</svg>
