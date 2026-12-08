@@ -4,9 +4,73 @@
   <subtitle>dfine's Blog</subtitle>
   <link href="https://dfine.tech/atom.xml" rel="self"/>
   <link href="https://dfine.tech/"/>
-  <updated>2026-11-20T19:03:01+08:00</updated>
+  <updated>2026-12-08T13:02:34+08:00</updated>
   <id>https://dfine.tech/</id>
   <author><name>dfine</name></author>
+  <entry>
+    <title>Freehand：把执行与上下文管理交还给模型</title>
+    <link href="https://dfine.tech/posts/a1bf3660/"/>
+    <id>https://dfine.tech/posts/a1bf3660/</id>
+    <published>2026-12-08T13:02:34+08:00</published>
+    <updated>2026-12-08T13:02:34+08:00</updated>
+    <category term="Agent"/>
+    <category term="架构"/>
+    <category term="上下文"/>
+    <content type="html">&lt;p&gt;一个需要十分钟的编译任务，遇到固定的 30 秒命令超时，Agent 就得改用后台执行和轮询。另一种做法是让模型为这条命令选择合适的超时，同时由外部运行环境限制整个任务的预算。两种设计处理的是同一件事，区别在于谁作决定，以及决定发生在什么时候。&lt;/p&gt;
+&lt;p&gt;Freehand 把同样的思路用到任务策略、工具执行和上下文管理上。本文按 arXiv v1 解读实验协议，并用公开源码说明从一次工具调用到下一次模型请求，中间发生了什么。&lt;a href=&quot;https://arxiv.org/pdf/2612.02442&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;论文&lt;/a&gt; · &lt;a href=&quot;https://microsoft.github.io/FreeHand/&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;项目页&lt;/a&gt;&lt;/p&gt;
+&lt;!--more--&gt;
+&lt;h3 id=&quot;harness-决定什么&quot;&gt;Harness 决定什么&lt;/h3&gt;
+&lt;p&gt;模型负责根据任务和当前上下文产生回答或工具调用。Harness 将这些调用交给运行环境，收集结果，再发起下一轮请求。只要这个循环持续运行，Harness 就需要定义工具参数、错误呈现方式、历史消息格式和停机条件。&lt;/p&gt;
+&lt;p&gt;论文研究的是其中三类可交给模型做的决定。策略是下一步如何推进，执行是用哪个程序、如何组合操作以及等待多久，工作记忆是下一轮需要带上哪些历史。固定工作流、专用工具和阈值压缩分别在这些位置替模型做了预先决定。&lt;/p&gt;
+&lt;p&gt;Freehand 的实验配置只给模型约 200 词的运行说明和一个 Bash 工具。提示词说明运行循环、可编辑的历史文件和状态行。模型自行安排步骤。模型回复且没有工具调用时，本次执行循环结束，基准测试随后由外部验证器评分。&lt;/p&gt;
+&lt;h3 id=&quot;一轮怎样运行&quot;&gt;一轮怎样运行&lt;/h3&gt;
+&lt;p&gt;工具接口是 &lt;code&gt;bash(command, timeout_s?)&lt;/code&gt;。论文配置在任务目录里通过 &lt;code&gt;bash -lc&lt;/code&gt; 执行命令，返回合并后的标准输出、标准错误及退出码。默认超时 120 秒，模型可以在 1 至 86,400 秒之间为单次调用指定时限。这个字段控制一条命令等多久，整个任务的时间上限还由外部运行器管理。&lt;a href=&quot;https://arxiv.org/pdf/2612.02442&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;论文附录 B、C&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;以定位编译失败为例，模型可以在一次调用里搜索文件、提取报错上下文并打印结果。对于耗时构建，可以单独给构建命令更长的等待时间。合并多少步骤取决于中间结果是否会改变后续行动。如果下一步要根据错误类型选修复方案，先把诊断结果带回模型更合适。&lt;/p&gt;
+&lt;p&gt;每轮结束后，运行时在工具结果后附一行计量信息，包含当前上下文规模、累计输入与缓存 token、输出 token、估算费用及耗时。短任务可以直接继续。长任务中，模型可以根据上下文增长和剩余工作调整下一次输出的体积。状态行提供反馈，外部预算负责强制终止。&lt;/p&gt;
+&lt;h3 id=&quot;上下文是可编辑的数据&quot;&gt;上下文是可编辑的数据&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;transcript.json&lt;/code&gt; 保存接下来送入模型的消息历史，采用供应商原生消息格式。处理完工具调用后，运行时检查文件是否被修改。存在合法编辑时，它采用修改后的历史，再追加本轮的工具结果，然后发起下一次请求。当前源码有校验和恢复路径，编辑后的历史被 API 拒绝时可恢复最近已接受的版本。&lt;a href=&quot;https://github.com/microsoft/FreeHand/blob/67dfee3/src/freehand/runtime/agent.py&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;运行循环源码&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;一次长任务可能先做大量探索，最后只用到两个文件路径和三条已验证的结论。模型可以在阶段切换时保留这些结论，删去已失效的尝试和冗长输出。图片也可以作为供应商原生图像消息加入，视觉检查结束后再移除。工作区里的文件仍独立存在，需要时可以重读。&lt;/p&gt;
+&lt;p&gt;编辑历史有成本。推理服务通常按共同前缀复用缓存，改动前缀可能使后续一段重新计入输入。删除大量过时内容之后，剩余每轮的输入都更短，才有机会抵消这次重建。任务还有多少轮、删掉的是什么、缓存能复用到哪个位置，都影响这笔账。&lt;/p&gt;
+&lt;h3 id=&quot;怎么读实验结果&quot;&gt;怎么读实验结果&lt;/h3&gt;
+&lt;p&gt;论文用 GPT-6-astra 和 Claude Opus 5.5 分别跑五套基准，另加 Gemini 4 Carbon 在 Terminal-Bench 4 上的一组，共 11 个模型与基准配对。任务覆盖终端、科学计算、研究与工程、桌面操作和企业自动化。基线和 Freehand 使用相同的基准环境和验证器，费用按统一的模型标价估算。&lt;a href=&quot;https://arxiv.org/pdf/2612.02442&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;论文第 4 节及附录 C&lt;/a&gt;&lt;/p&gt;
+&lt;table&gt;
+&lt;thead&gt;
+&lt;tr&gt;
+&lt;th&gt;同模型对照&lt;/th&gt;
+&lt;th style=&quot;text-align:right&quot;&gt;原厂 Harness&lt;/th&gt;
+&lt;th style=&quot;text-align:right&quot;&gt;Freehand&lt;/th&gt;
+&lt;/tr&gt;
+&lt;/thead&gt;
+&lt;tbody&gt;
+&lt;tr&gt;
+&lt;td&gt;GPT-6-astra，五套基准平均得分 / 单任务费用&lt;/td&gt;
+&lt;td style=&quot;text-align:right&quot;&gt;57.9% / $7.83&lt;/td&gt;
+&lt;td style=&quot;text-align:right&quot;&gt;62.8% / $3.45&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Claude Opus 5.5，五套基准平均得分 / 单任务费用&lt;/td&gt;
+&lt;td style=&quot;text-align:right&quot;&gt;58.8% / $5.56&lt;/td&gt;
+&lt;td style=&quot;text-align:right&quot;&gt;63.6% / $3.00&lt;/td&gt;
+&lt;/tr&gt;
+&lt;tr&gt;
+&lt;td&gt;Gemini 4 Carbon，Terminal-Bench 4 得分 / 单任务费用&lt;/td&gt;
+&lt;td style=&quot;text-align:right&quot;&gt;49.5% / $13.72&lt;/td&gt;
+&lt;td style=&quot;text-align:right&quot;&gt;57.1% / $8.76&lt;/td&gt;
+&lt;/tr&gt;
+&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;作者报告，11 组里 Freehand 的得分和费用都优于各自的原厂对照，汇总为平均高 5.1 个百分点、成本低 49%。这里的得分来自各基准自己的评分器，五套基准的均值也与把所有任务直接汇成一个样本池不同。表里的价格可用于比较实验配置，部署总成本还需要计入执行基础设施。&lt;/p&gt;
+&lt;p&gt;耗时要单独看。论文在附录 H 校正了主机、并发和 API 速度差异，还做了同条件复跑。作者报告复跑中其他 Harness 的平均时间长 17%–62%。逐个任务和基准仍有例外，例如表 2 的 GPT-6-astra 科学计算组里，Freehand 的归一化耗时为 58.9 分钟，Codex 为 35.3 分钟。&lt;/p&gt;
+&lt;h3 id=&quot;消融说明了什么&quot;&gt;消融说明了什么&lt;/h3&gt;
+&lt;p&gt;作者在同一个 Freehand 循环中，用 90% 阈值自动压缩替换模型自行编辑历史。GPT-6-astra 在 ALE 和 Terminal-Bench 4 的得分接近原配置，而单任务费用分别增加约 19% 和 7%。短任务居多的 AutomationBench 上，Freehand 几乎从不编辑历史，仍然省钱。这组结果把自行清理历史的作用指向了长期任务的输入成本。&lt;/p&gt;
+&lt;p&gt;另一组把 Codex 的提示词和专用工具一并加回 Freehand，并保留可编辑历史。在 ALE 中得分从 67.5% 降到 63.7%，单任务费用从 $1.92 增至 $3.23。由于提示词与工具一起被替换，这个结果估计的是它们的组合影响。要知道其中每一项贡献多少，需要逐项单独对照。&lt;/p&gt;
+&lt;p&gt;只给 Bash 也得看其余设计。采用固定检查清单和 30 秒超时的 mini-swe-agent，在同一 Terminal-Bench 4 对照中得分为 53.7%，Freehand 为 57.1%。论文还在该基准更换模型做了对照：三款较低档模型用原厂 Harness 时领先 5.1 至 6.7 个百分点，换成对应的前沿模型后方向反转。单一基准上的反转说明选型需要连同模型一起测，目前还无法给出一条通用的换挡线。&lt;a href=&quot;https://arxiv.org/pdf/2612.02442&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;论文第 5.2 节&lt;/a&gt;&lt;/p&gt;
+&lt;h3 id=&quot;接入时的边界&quot;&gt;接入时的边界&lt;/h3&gt;
+&lt;p&gt;开源仓库在论文原型之上提供了界面、集成和可选自动压缩。复查实验时，应固定论文附录列出的 Harness 版本、模型标识和推理档位。用当前版试跑时，则要记录实际启用的工具与配置，才能解释结果为何不同。&lt;a href=&quot;https://github.com/microsoft/FreeHand&quot; target=&quot;_blank&quot; rel=&quot;noopener external nofollow&quot;&gt;项目源码与配置说明&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;公开版默认以当前用户的权限运行命令。论文的任务在隔离容器或虚拟机内执行，这层隔离由实验环境提供。实际试用时可把 Agent 放进隔离工作区，仅挂载任务所需目录，限制网络出口并隔离凭证。工具只有一个入口，Bash 能接触的资源仍由进程权限决定。&lt;/p&gt;
+&lt;p&gt;评估自己的任务时，可以先固定模型、数据和验证器，分别测任务完成率、每轮输入与缓存量、工具等待时间。若短任务也很贵，先看固定提示词和工具定义；若费用随任务长度上涨，再看长输出和历史管理。至于哪些步骤值得写进 Harness，最好拿会反复执行的真实任务来量。&lt;/p&gt;
+</content>
+  </entry>
   <entry>
     <title>UnifyTerm: 跨平台统一终端</title>
     <link href="https://dfine.tech/posts/8a12e862/"/>
@@ -2021,76 +2085,6 @@ OpenAI 兼容：非流式与 SSE 流式都支持，命中时合成流式响应&l
 &lt;p&gt;读源码还撞见一处实打实的簿记缺陷：访问序列表在中段删除后不回写其余键的下标缓存，&lt;br&gt;
 之后按下标删除会错删别的键——这会破坏淘汰逻辑，需要用中段删除、随后访问与再次淘汰的回归场景确认，不能仅测首次写入和命中。&lt;/p&gt;
 &lt;p&gt;部署验证应覆盖模型、系统提示、多轮历史、生成参数和权限分区，而不仅是模型名。只有请求语义与授权范围都一致，复用旧响应才有依据。&lt;/p&gt;
-</content>
-  </entry>
-  <entry>
-    <title>Prime Agent 的持久执行与子 Agent 通信</title>
-    <link href="https://dfine.tech/posts/e728ebc0/"/>
-    <id>https://dfine.tech/posts/e728ebc0/</id>
-    <published>2026-08-11T00:30:25+08:00</published>
-    <updated>2026-08-11T00:30:25+08:00</updated>
-    <category term="Agent"/>
-    <category term="RLM"/>
-    <category term="IPython"/>
-    <content type="html">&lt;p&gt;Prime Agent 是 PrimeIntellect 开源的编码与研究 Agent，模型主要通过持久 IPython 内核操作环境，TypeScript 宿主管理会话、权限与调度。&lt;br&gt;
-变量和子任务句柄可以跨工具调用保留，终端 UI 与执行进程分离，关闭窗口后任务仍可继续。&lt;br&gt;
-下面说明代码执行接口、子 Agent 通信、会话恢复和 &lt;code&gt;/refine&lt;/code&gt; 的修改范围。&lt;/p&gt;
-&lt;!--more--&gt;
-&lt;h3 id=&quot;持久代码接口&quot;&gt;持久代码接口&lt;/h3&gt;
-&lt;p&gt;一般的 coding agent 给模型发一把工具：读文件、写文件、跑命令、搜索，各是各的调用。Prime Agent 只内建一个 &lt;code&gt;ipython&lt;/code&gt;——一个持久的 IPython 内核：读写文件、跑 shell（&lt;code&gt;%%bash&lt;/code&gt; 单元）、变换数据、调 skill、开子 agent，全部写成代码。&lt;/p&gt;
-&lt;p&gt;这套设计他们叫 RLM（Recursive Language Model）：上下文是变量（prompt-as-a-variable），子 agent 是函数调用，模型在一个常驻 REPL 里编程。直接的好处是 Python 状态跨工具调用、跨 compaction 存活——变量、import、解析到一半的结果、任务句柄都还在；较大的日志可以保存在内核变量中，再按需筛选并返回片段，减少直接进入模型上下文的数据。&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;provider 调用、会话持久化、子 agent 生命周期、调度、安全策略全留在 TypeScript 宿主，IPython 只是模型面对的编程界面&lt;br&gt;
-Python 侧要动宿主状态（goal、消息、compaction）走类型化的 host request，宿主校验后执行，凭据与转录写入从不进内核&lt;/p&gt;
-&lt;/blockquote&gt;
-&lt;center&gt;
-&lt;p&gt;&lt;img src=&quot;/images/prime-agent-rlm.svg&quot; alt=&quot;RLM 循环&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot;&gt;&lt;/p&gt;
-&lt;/center&gt;
-&lt;h3 id=&quot;子任务通信&quot;&gt;子任务通信&lt;/h3&gt;
-&lt;p&gt;内核里预载了可调用的 &lt;code&gt;rlm&lt;/code&gt; 对象：&lt;/p&gt;
-&lt;figure class=&quot;code&quot; data-lang=&quot;python&quot;&gt;&lt;figcaption class=&quot;code-head&quot;&gt;&lt;span class=&quot;code-lang&quot;&gt;python&lt;/span&gt;&lt;/figcaption&gt;&lt;pre class=&quot;shiki shiki-themes vitesse-light vitesse-dark&quot; style=&quot;background-color:#ffffff;--shiki-dark-bg:#121212;color:#393a34;--shiki-dark:#dbd7caee&quot; tabindex=&quot;0&quot;&gt;&lt;code&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt;handle &lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#1E754F;--shiki-dark:#4D9375&quot;&gt; await&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt; rlm&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;Review the authentication flow for security issues&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;,&lt;/span&gt;&lt;span style=&quot;color:#B07D48;--shiki-dark:#BD976A&quot;&gt; name&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;auth-reviewer&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/figure&gt;
-&lt;p&gt;调用在任务受理后立刻返回句柄，从不返回子 agent 的答案。子 agent 是一个完整的 AgentSession，独立上下文、独立会话目录，默认继承父的模型、provider、skill 与工具；结果只通过显式的 &lt;code&gt;agent_message&lt;/code&gt; 或文件回流。父会话接收显式汇报，不自动包含子会话的完整工具历史。实际上下文规模仍取决于汇报内容。&lt;/p&gt;
-&lt;p&gt;子注册表活过 compaction、内核重启和父会话恢复，跑完的子 agent 仍留有地址可以追问：&lt;/p&gt;
-&lt;figure class=&quot;code&quot; data-lang=&quot;python&quot;&gt;&lt;figcaption class=&quot;code-head&quot;&gt;&lt;span class=&quot;code-lang&quot;&gt;python&lt;/span&gt;&lt;/figcaption&gt;&lt;pre class=&quot;shiki shiki-themes vitesse-light vitesse-dark&quot; style=&quot;background-color:#ffffff;--shiki-dark-bg:#121212;color:#393a34;--shiki-dark:#dbd7caee&quot; tabindex=&quot;0&quot;&gt;&lt;code&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt;children &lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#1E754F;--shiki-dark:#4D9375&quot;&gt; await&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt; rlm&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt;list_subagents&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;()&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#1E754F;--shiki-dark:#4D9375&quot;&gt;await&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt; agent_message&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt;send&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;(&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;    &quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;Check the newly added regression test.&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;,&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#B07D48;--shiki-dark:#BD976A&quot;&gt;    receiver_role&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;child&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;,&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#B07D48;--shiki-dark:#BD976A&quot;&gt;    receiver_name&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;api-reviewer&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;,&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/figure&gt;
-&lt;p&gt;消息不限父子：daemon 给活跃会话和保留的子 agent 之间路由直发消息，&lt;code&gt;auto&lt;/code&gt; 模式对忙碌目标转向注入、对空闲目标立即投递，也可以 &lt;code&gt;follow_up&lt;/code&gt; 等对方干完手头的活再说。发件人身份由 daemon 推定，消息大小、频率、待投队列都有上限。&lt;/p&gt;
-&lt;h3 id=&quot;进程与会话&quot;&gt;进程与会话&lt;/h3&gt;
-&lt;center&gt;
-&lt;p&gt;&lt;img src=&quot;/images/prime-agent-processes.svg&quot; alt=&quot;进程分层&quot; loading=&quot;lazy&quot; decoding=&quot;async&quot;&gt;&lt;/p&gt;
-&lt;/center&gt;
-&lt;p&gt;终端 UI 只管渲染和键盘，不拥有执行。执行住在常驻 worker 进程里：本地 daemon supervisor 负责路由、attach 和崩溃恢复，每个 worker 拥有一棵会话树——根 AgentSession、调度器、IPython 内核、全部 RLM 子孙。关掉终端只是 detach，工作照常：&lt;/p&gt;
-&lt;figure class=&quot;code&quot; data-lang=&quot;bash&quot;&gt;&lt;figcaption class=&quot;code-head&quot;&gt;&lt;span class=&quot;code-lang&quot;&gt;bash&lt;/span&gt;&lt;/figcaption&gt;&lt;pre class=&quot;shiki shiki-themes vitesse-light vitesse-dark&quot; style=&quot;background-color:#ffffff;--shiki-dark-bg:#121212;color:#393a34;--shiki-dark:#dbd7caee&quot; tabindex=&quot;0&quot;&gt;&lt;code&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#59873A;--shiki-dark:#80A665&quot;&gt;prime-agent&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; agents&lt;/span&gt;&lt;span style=&quot;color:#A0ADA0;--shiki-dark:#758575DD&quot;&gt;                  # 看在跑的、闲置的、存过的会话&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#59873A;--shiki-dark:#80A665&quot;&gt;prime-agent&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; attach&lt;/span&gt;&lt;span style=&quot;color:#AB5959;--shiki-dark:#CB7676&quot;&gt; &amp;#x3C;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;agen&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt;t&lt;/span&gt;&lt;span style=&quot;color:#AB5959;--shiki-dark:#CB7676&quot;&gt;&gt;&lt;/span&gt;&lt;span style=&quot;color:#A0ADA0;--shiki-dark:#758575DD&quot;&gt;          # 接回一个在跑的会话&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#59873A;--shiki-dark:#80A665&quot;&gt;prime-agent&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; schedule&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; add&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; worker&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt; &quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;0 9 * * 1-5&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#A65E2B;--shiki-dark:#C99076&quot;&gt; --&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt; &quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;Review open work&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/figure&gt;
-&lt;p&gt;转录按 JSONL 落盘，worker 或 supervisor 重启后能恢复会话、日程，并重建保留的已完成子 Agent 记录。到点的定时任务先认领再投递，崩溃不会重放拿不准的提示；漏过的 tick 合并处理，不攒积压。&lt;/p&gt;
-&lt;p&gt;长期任务的控制项包括：&lt;/p&gt;
-&lt;blockquote&gt;
-&lt;p&gt;&lt;code&gt;/heartbeat every 10m ...&lt;/code&gt;：当前会话一条可见的周期性指令；agent 自己还能用 &lt;code&gt;rlm_heartbeat&lt;/code&gt; 编程式地建多条内部心跳&lt;br&gt;
-&lt;code&gt;/goal&lt;/code&gt;：持久目标，跨回合一直顶着，直到 &lt;code&gt;goal.complete()&lt;/code&gt; 或用户清除；可设 token 预算&lt;br&gt;
-&lt;code&gt;/autonomous&lt;/code&gt;：无人值守的有界续跑，质量闸命令不过就把输出喂回去再来，工作区没变化不重复跑同一个闸；回合、token、墙钟都有上限&lt;/p&gt;
-&lt;p&gt;自动 compaction 总结旧上下文、保留近期消息，内核不死，goal、心跳、子会话也不受影响&lt;/p&gt;
-&lt;/blockquote&gt;
-&lt;h3 id=&quot;轨迹复盘&quot;&gt;轨迹复盘&lt;/h3&gt;
-&lt;p&gt;标题里的 self-improving 落在 &lt;code&gt;/refine&lt;/code&gt;，他们叫 Continual Harness：对当前轨迹做一次专门复盘，往持久状态里做小而有据的增删改——补充提示、记忆、可复用的 skill 描述、子 agent 规格。每次 refinement 记快照可回滚，基础 system prompt 永远不动；进化不碰权重也不碰底稿，全部发生在这层可审查的补充状态里。&lt;/p&gt;
-&lt;p&gt;状态默认只随当前会话，存在工件目录的 &lt;code&gt;harness/harness_state.json&lt;/code&gt;，明确标为全局的才进 &lt;code&gt;~/.prime/agent/harness/&lt;/code&gt;。&lt;/p&gt;
-&lt;p&gt;&lt;code&gt;/traces&lt;/code&gt; 是可选的轨迹上传入口，会将记录发送给 Prime。它与本地 &lt;code&gt;/refine&lt;/code&gt; 的持久状态修改是不同数据路径，启用前应分别确认范围。&lt;/p&gt;
-&lt;p&gt;skill 这边走 Agent Skills 标准，还多一层：Python-backed skill 在 &lt;code&gt;SKILL.md&lt;/code&gt; 之外带一个真 Python 包，装进内核虚拟环境后按 import 名直接调：&lt;/p&gt;
-&lt;figure class=&quot;code&quot; data-lang=&quot;python&quot;&gt;&lt;figcaption class=&quot;code-head&quot;&gt;&lt;span class=&quot;code-lang&quot;&gt;python&lt;/span&gt;&lt;/figcaption&gt;&lt;pre class=&quot;shiki shiki-themes vitesse-light vitesse-dark&quot; style=&quot;background-color:#ffffff;--shiki-dark-bg:#121212;color:#393a34;--shiki-dark:#dbd7caee&quot; tabindex=&quot;0&quot;&gt;&lt;code&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt;report &lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#1E754F;--shiki-dark:#4D9375&quot;&gt; await&lt;/span&gt;&lt;span style=&quot;color:#393A34;--shiki-dark:#DBD7CAEE&quot;&gt; release_audit&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;(&lt;/span&gt;&lt;span style=&quot;color:#B07D48;--shiki-dark:#BD976A&quot;&gt;repository&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;.&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;,&lt;/span&gt;&lt;span style=&quot;color:#B07D48;--shiki-dark:#BD976A&quot;&gt; target_version&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;=&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt;0.4.0&lt;/span&gt;&lt;span style=&quot;color:#B5695977;--shiki-dark:#C98A7D77&quot;&gt;&quot;&lt;/span&gt;&lt;span style=&quot;color:#999999;--shiki-dark:#666666&quot;&gt;)&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/figure&gt;
-&lt;p&gt;Python-backed Skill 还可作为函数调用，支持 &lt;code&gt;help()&lt;/code&gt; 和参数传递，内部可以再用 &lt;code&gt;rlm(...)&lt;/code&gt; 创建子任务。普通文本 Skill 仍按说明加载，两种形式应分别理解。内置的 skill-creator 会教 agent 自己打包新 skill；&lt;code&gt;~/.claude/skills&lt;/code&gt; 这类别家的 skill 目录也能直接挂进来用。&lt;/p&gt;
-&lt;h3 id=&quot;使用&quot;&gt;使用&lt;/h3&gt;
-&lt;figure class=&quot;code&quot; data-lang=&quot;bash&quot;&gt;&lt;figcaption class=&quot;code-head&quot;&gt;&lt;span class=&quot;code-lang&quot;&gt;bash&lt;/span&gt;&lt;/figcaption&gt;&lt;pre class=&quot;shiki shiki-themes vitesse-light vitesse-dark&quot; style=&quot;background-color:#ffffff;--shiki-dark-bg:#121212;color:#393a34;--shiki-dark:#dbd7caee&quot; tabindex=&quot;0&quot;&gt;&lt;code&gt;&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#59873A;--shiki-dark:#80A665&quot;&gt;curl&lt;/span&gt;&lt;span style=&quot;color:#A65E2B;--shiki-dark:#C99076&quot;&gt; -fsSL&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; https://app.primeintellect.ai/prime-agent/install.sh&lt;/span&gt;&lt;span style=&quot;color:#AB5959;--shiki-dark:#CB7676&quot;&gt; |&lt;/span&gt;&lt;span style=&quot;color:#59873A;--shiki-dark:#80A665&quot;&gt; sh&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#998418;--shiki-dark:#B8A965&quot;&gt;cd&lt;/span&gt;&lt;span style=&quot;color:#B56959;--shiki-dark:#C98A7D&quot;&gt; /path/to/project&lt;/span&gt;&lt;/span&gt;
-&lt;span class=&quot;line&quot;&gt;&lt;span style=&quot;color:#59873A;--shiki-dark:#80A665&quot;&gt;prime-agent&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/figure&gt;
-&lt;p&gt;首次 &lt;code&gt;/login&lt;/code&gt; 选认证：订阅有 Claude Pro/Max、ChatGPT Plus/Pro（Codex）、GitHub Copilot，API key 设环境变量或存 &lt;code&gt;auth.json&lt;/code&gt; 都行。一次性任务 &lt;code&gt;prime-agent -p &amp;quot;...&amp;quot;&lt;/code&gt;，另有 JSON 与 RPC 模式留给自动化管道。&lt;/p&gt;
-&lt;h3 id=&quot;边界&quot;&gt;边界&lt;/h3&gt;
-&lt;p&gt;worker 和内核的进程隔离是为了生命周期与故障遏制，不是安全沙箱：模型生成的 Python 和项目命令拿着你的用户权限跑。不受信的仓库、指令、skill 请放进外部沙箱；skill 能指挥模型做任何事、还能携带可执行代码，装之前先过目。&lt;br&gt;
-&lt;code&gt;/refine&lt;/code&gt; 只维护描述性的持久状态，替代不了真正打包一个可执行 skill；质量闸通过只说明闸门查的那件事过了，摸到预算上限更不等于任务完成。&lt;/p&gt;
-&lt;p&gt;安装脚本只发 macOS / Linux；Windows 得从源码跑（node ≥ 22.8），还要备一个 bash，Git Bash 即可。&lt;/p&gt;
-&lt;p&gt;验证恢复能力时，可以先中断一个可重复的小任务，检查变量、子会话、日程与已执行副作用各自恢复到了哪里。&lt;/p&gt;
 </content>
   </entry>
 </feed>

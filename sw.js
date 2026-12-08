@@ -1,9 +1,9 @@
 /* 阁子 service worker —— 构建生成，勿手改 */
-const V = 'c8dddea410'
+const V = '81a14e8c74'
 const STATIC = 'static-' + V
 const PAGES = 'pages-v1'
 const MEDIA = 'media-v1'
-const PRECACHE = ["/assets/main-T7VUKLOS.css","/assets/main-TJV7T74O.js","/assets/gl-home-M56WOEM7.js","/assets/gl-404-YVU7LHHJ.js","/assets/chunk-6ATBPRIA.js","/assets/katex/katex.min.css"]
+const PRECACHE = ["/assets/main-QZICAJUQ.css","/assets/main-TJV7T74O.js","/assets/gl-home-M56WOEM7.js","/assets/gl-404-YVU7LHHJ.js","/assets/chunk-6ATBPRIA.js","/assets/katex/katex.min.css","/assets/fonts/serif-400-ae2adc07.woff2","/assets/fonts/serif-700-82d2d6a0.woff2","/assets/fonts/cao-400-06bf223f.woff2","/assets/fonts/kai-400-a4f8d07b.woff2"]
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(STATIC).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()))
